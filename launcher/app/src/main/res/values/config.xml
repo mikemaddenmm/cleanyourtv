@@ -44,6 +44,11 @@
          empty tuner at every boot ("please scan channels") while the set is used on an HDMI input. -->
     <bool name="boot_to_live_tv">false</bool>
 
+    <!-- CecFollowService (CEC_FOLLOW_SERVICE): the HDMI port to open about 5 s after the screen comes on, when no
+         HDMI-CEC device woke the TV or is already awake. Through its CEC device when it has one, which also wakes
+         it. Empty: leave the TV on whatever it shows. Here: HDMI 1, the Apple TV (TCL G10). -->
+    <string name="cec_follow_default_input" translatable="false">com.tcl.tvinput/.TvPassThroughService/HW15</string>
+
     <!-- An "Open on start" row in Launcher settings: pick any app on the TV, and the first time Home comes up
          after the TV starts it opens that app instead. Once per boot, like boot_to_live_tv (which wins when
          both are set); Home after that stays Home, and an app that is gone or disabled leaves Home on screen.

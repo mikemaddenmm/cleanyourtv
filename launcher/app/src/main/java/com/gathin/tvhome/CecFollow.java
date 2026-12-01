@@ -33,10 +33,17 @@ final class CecFollow {
     static final long SETTLE_MS = 500;
     /** At most one switch per device in this long, so the launcher never fights the TV or the device. */
     static final long REPEAT_MS = 5_000;
+    /** cec_follow_default_input: after the screen comes on with no device waking, open that input after this long. */
+    static final long DEFAULT_INPUT_DELAY_MS = 5_000;
 
     private final Context ctx;
     private final TvInputManager tim;
     private final String liveTvPackage;
+    /** cec_follow_default_input (config.xml): the HDMI port to open at power-on when no device claims the screen. */
+    private final String defaultInput;
+    /** When a CEC device last woke up; a wake after screenOnAt means a device claimed the screen. */
+    private long lastCecWakeAt = Long.MIN_VALUE;
+    private final Runnable openDefault = this::openDefaultInput;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, Integer> states = new HashMap<>();
     private final Map<String, Long> lastOpened = new HashMap<>();
@@ -48,6 +55,10 @@ final class CecFollow {
         public void onReceive(Context context, Intent intent) {
             screenOnAt = SystemClock.elapsedRealtime();
             Log.i(TAG, "screen on");
+            if (!defaultInput.isEmpty()) {
+                handler.removeCallbacks(openDefault);
+                handler.postDelayed(openDefault, DEFAULT_INPUT_DELAY_MS);
+            }
         }
     };
 
@@ -73,6 +84,7 @@ final class CecFollow {
         this.ctx = ctx;
         this.tim = tim;
         this.liveTvPackage = ctx.getString(R.string.live_tv_package);
+        this.defaultInput = ctx.getString(R.string.cec_follow_default_input).trim();
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         long now = SystemClock.elapsedRealtime();
         screenOnAt = pm == null || pm.isInteractive() ? now - SCREEN_ON_GRACE_MS : now;
@@ -132,6 +144,8 @@ final class CecFollow {
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         boolean interactive = pm == null || pm.isInteractive();
         long now = SystemClock.elapsedRealtime();
+        if (cec && state == TvInputManager.INPUT_STATE_CONNECTED
+                && (previous == null || previous != TvInputManager.INPUT_STATE_CONNECTED)) lastCecWakeAt = now;
         boolean open = shouldOpen(previous, state, cec, interactive, now, screenOnAt, lastOpened.get(inputId));
         Log.i(TAG, inputId + " " + previous + " -> " + state + (cec ? " (CEC device)" : "")
                 + " interactive=" + interactive + " sinceScreenOn=" + (now - screenOnAt) + "ms"
@@ -148,6 +162,42 @@ final class CecFollow {
             lastOpened.put(inputId, at);
             open(inputId);
         }, SETTLE_MS);
+    }
+
+    /**
+     * At power-on with no device waking: open defaultInput, through its CEC device when it has one (which also
+     * wakes the device). Left alone when a device woke since the screen came on, or another device is awake.
+     */
+    private void openDefaultInput() {
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) return;
+        if (lastCecWakeAt >= screenOnAt) {
+            Log.i(TAG, "default input: a device woke since the screen came on, leaving it");
+            return;
+        }
+        String target = defaultInput;
+        String awake = null;
+        try {
+            for (TvInputInfo info : tim.getTvInputList()) {
+                String parent = info.getParentId();
+                if (parent == null) continue;
+                int state = stateOf(info.getId());
+                if (defaultInput.equals(parent)) {
+                    if (state != TvInputManager.INPUT_STATE_DISCONNECTED) target = info.getId();
+                } else if (state == TvInputManager.INPUT_STATE_CONNECTED) {
+                    awake = info.getId();
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "input list", e);
+        }
+        if (awake != null) {
+            Log.i(TAG, "default input: " + awake + " is awake, leaving it");
+            return;
+        }
+        Log.i(TAG, "default input: opening " + target);
+        lastOpened.put(target, SystemClock.elapsedRealtime());
+        open(target);
     }
 
     /** The passthrough URI the Inputs menu opens, aimed at the Live TV app first (see MainActivity.openInput). */
