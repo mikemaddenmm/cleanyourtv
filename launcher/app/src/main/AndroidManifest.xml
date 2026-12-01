@@ -252,5 +252,19 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/input_key_service" />
         </service>
+        <!-- Opens an HDMI-CEC device's input when it wakes while the TV is on (CecFollow). Opt-in:
+             CEC_FOLLOW_SERVICE=1 build-and-install.sh. -->
+        <service
+            android:name=".CecFollowService"
+            android:exported="false"
+            android:label="@string/cec_follow_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/cec_follow_service" />
+        </service>
     </application>
 </manifest>

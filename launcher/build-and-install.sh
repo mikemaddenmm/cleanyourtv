@@ -261,6 +261,8 @@ esac
 #   INPUT_KEY_SERVICE=1   the remote's Input button (KEYCODE_TV or TV_INPUT) opens the input switcher from any
 #                         app; Google TV needs this once the stock launcher is gone (InputKeyService).
 #                         It also handles input_key_keycodes and app_keys (config.xml or a theme; a YouTube button)
+#   CEC_FOLLOW_SERVICE=0  (on by default in this copy) turns off: an HDMI-CEC device (Apple TV, Xbox) that wakes while the TV is on gets its input
+#                         opened, for firmware that answers its <Active Source> with its own (CecFollow)
 #   HOME_KEY_SERVICE=1    remotes whose Home button sends KEYCODE_ALL_APPS instead of HOME, e.g. Xiaomi
 #                         sticks: the key is routed to the launcher (HomeKeyService)
 #   RESTORE_KEY_SERVICES=1  grants WRITE_SECURE_SETTINGS (a run without it revokes it), so that with restore_key_services (config.xml or a
@@ -278,6 +280,7 @@ enable_service() {   # appends to enabled_accessibility_services without droppin
 }
 if [ "${INPUT_KEY_SERVICE:-0}" = 1 ]; then enable_service InputKeyService; fi
 if [ "${HOME_KEY_SERVICE:-0}" = 1 ]; then enable_service HomeKeyService; fi
+if [ "${CEC_FOLLOW_SERVICE:-1}" = 1 ]; then enable_service CecFollowService; fi
 # The grant follows the switch on every install: pm install -r keeps a grant, so a run without the switch takes it
 # back. WRITE_SECURE_SETTINGS opens every secure and global setting, not only the accessibility list.
 # tv.py does not hand back the TV shell's exit status, so each side prints its marker only once dumpsys shows the

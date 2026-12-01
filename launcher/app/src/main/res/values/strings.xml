@@ -75,6 +75,8 @@
     <string name="off">Off</string>
     <string name="enable">Enable</string>
     <string name="input_key_service_description">Opens the input switcher when the remote\'s Input button is pressed.</string>
+    <string name="cec_follow_service_description" translatable="false">Switches the TV to an HDMI device (an Apple TV, a console) when it wakes up while the TV is on.</string>
+    <string name="cec_follow_service_label" translatable="false">CleanYourTV: follow HDMI devices</string>
     <string name="home_key_name">Home button</string>
     <string name="home_key_description">Makes the remote\'s Home button open this launcher.</string>
     <string name="card_prompt_title">New card from %1$s</string>
