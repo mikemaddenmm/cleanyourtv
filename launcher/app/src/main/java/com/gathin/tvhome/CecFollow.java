@@ -41,8 +41,6 @@ final class CecFollow {
     private final String liveTvPackage;
     /** cec_follow_default_input (config.xml): the HDMI port to open at power-on when no device claims the screen. */
     private final String defaultInput;
-    /** When a CEC device last woke up; a wake after screenOnAt means a device claimed the screen. */
-    private long lastCecWakeAt = Long.MIN_VALUE;
     private final Runnable openDefault = this::openDefaultInput;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, Integer> states = new HashMap<>();
@@ -144,8 +142,6 @@ final class CecFollow {
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         boolean interactive = pm == null || pm.isInteractive();
         long now = SystemClock.elapsedRealtime();
-        if (cec && state == TvInputManager.INPUT_STATE_CONNECTED
-                && (previous == null || previous != TvInputManager.INPUT_STATE_CONNECTED)) lastCecWakeAt = now;
         boolean open = shouldOpen(previous, state, cec, interactive, now, screenOnAt, lastOpened.get(inputId));
         Log.i(TAG, inputId + " " + previous + " -> " + state + (cec ? " (CEC device)" : "")
                 + " interactive=" + interactive + " sinceScreenOn=" + (now - screenOnAt) + "ms"
@@ -166,15 +162,13 @@ final class CecFollow {
 
     /**
      * At power-on with no device waking: open defaultInput, through its CEC device when it has one (which also
-     * wakes the device). Left alone when a device woke since the screen came on, or another device is awake.
+     * wakes the device). Left alone when another device is awake by then. Whether a device woke is read from its
+     * state at this point, not from the changes before it: at power-on the TV polls every CEC device it knows, and
+     * each one reports connected for about a second and then standby again (TCL G10).
      */
     private void openDefaultInput() {
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (pm != null && !pm.isInteractive()) return;
-        if (lastCecWakeAt >= screenOnAt) {
-            Log.i(TAG, "default input: a device woke since the screen came on, leaving it");
-            return;
-        }
         String target = defaultInput;
         String awake = null;
         try {
