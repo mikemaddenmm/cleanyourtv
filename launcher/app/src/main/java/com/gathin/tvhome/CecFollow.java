@@ -34,7 +34,11 @@ final class CecFollow {
     /** At most one switch per device in this long, so the launcher never fights the TV or the device. */
     static final long REPEAT_MS = 5_000;
     /** cec_follow_default_input: after the screen comes on with no device waking, open that input after this long. */
-    static final long DEFAULT_INPUT_DELAY_MS = 5_000;
+    /**
+     * At power-on the TV polls each CEC device it knows, which reports connected and then standby again within
+     * about 2.5 s (TCL G10: back to standby 2.25-2.5 s after screen on), so a device still awake after that woke.
+     */
+    static final long DEFAULT_INPUT_DELAY_MS = 2_500;
 
     private final Context ctx;
     private final TvInputManager tim;
@@ -161,10 +165,9 @@ final class CecFollow {
     }
 
     /**
-     * At power-on with no device waking: open defaultInput, through its CEC device when it has one (which also
-     * wakes the device). Left alone when another device is awake by then. Whether a device woke is read from its
-     * state at this point, not from the changes before it: at power-on the TV polls every CEC device it knows, and
-     * each one reports connected for about a second and then standby again (TCL G10).
+     * DEFAULT_INPUT_DELAY_MS after the screen comes on: open defaultInput, through its CEC device when it has one
+     * (which also wakes it). Left alone when a device on another port is awake by then. Read from the states at
+     * this point, not from the changes before it, which include the TV's power-on poll.
      */
     private void openDefaultInput() {
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
